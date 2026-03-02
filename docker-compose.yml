@@ -1,0 +1,187 @@
+version: '3.8'
+
+services:
+  # User Service
+  user-service:
+    build: ./user-service
+    container_name: user-service
+    ports:
+      - "3001:3001"
+    environment:
+      - USER_SERVICE_PORT=3001
+      - SERVICE_NAME=user-service
+    volumes:
+      - user_service_logs:/var/log/app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3001/health').read()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      - app-network
+
+  user-logging-sidecar:
+    build: ./logging-sidecar
+    container_name: user-logging-sidecar
+    environment:
+      - SERVICE_NAME=user-service
+      - ENVIRONMENT=development
+      - LOG_AGGREGATOR_URL=http://log-aggregator:8080/logs
+    volumes:
+      - user_service_logs:/var/log/app:ro
+    depends_on:
+      user-service:
+        condition: service_healthy
+      log-aggregator:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  user-metrics-sidecar:
+    build: ./metrics-sidecar
+    container_name: user-metrics-sidecar
+    ports:
+      - "9101:9100"
+    environment:
+      - SERVICE_NAME=user-service
+      - ENVIRONMENT=development
+      - APP_METRICS_URL=http://user-service:3001/metrics
+      - METRICS_SIDECAR_PORT=9100
+    depends_on:
+      user-service:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  # Product Service
+  product-service:
+    build: ./product-service
+    container_name: product-service
+    ports:
+      - "3002:3002"
+    environment:
+      - PRODUCT_SERVICE_PORT=3002
+      - SERVICE_NAME=product-service
+    volumes:
+      - product_service_logs:/var/log/app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3002/health').read()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      - app-network
+
+  product-logging-sidecar:
+    build: ./logging-sidecar
+    container_name: product-logging-sidecar
+    environment:
+      - SERVICE_NAME=product-service
+      - ENVIRONMENT=development
+      - LOG_AGGREGATOR_URL=http://log-aggregator:8080/logs
+    volumes:
+      - product_service_logs:/var/log/app:ro
+    depends_on:
+      product-service:
+        condition: service_healthy
+      log-aggregator:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  product-metrics-sidecar:
+    build: ./metrics-sidecar
+    container_name: product-metrics-sidecar
+    ports:
+      - "9102:9100"
+    environment:
+      - SERVICE_NAME=product-service
+      - ENVIRONMENT=development
+      - APP_METRICS_URL=http://product-service:3002/metrics
+      - METRICS_SIDECAR_PORT=9100
+    depends_on:
+      product-service:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  # Order Service
+  order-service:
+    build: ./order-service
+    container_name: order-service
+    ports:
+      - "3003:3003"
+    environment:
+      - ORDER_SERVICE_PORT=3003
+      - SERVICE_NAME=order-service
+    volumes:
+      - order_service_logs:/var/log/app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3003/health').read()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      - app-network
+
+  order-logging-sidecar:
+    build: ./logging-sidecar
+    container_name: order-logging-sidecar
+    environment:
+      - SERVICE_NAME=order-service
+      - ENVIRONMENT=development
+      - LOG_AGGREGATOR_URL=http://log-aggregator:8080/logs
+    volumes:
+      - order_service_logs:/var/log/app:ro
+    depends_on:
+      order-service:
+        condition: service_healthy
+      log-aggregator:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  order-metrics-sidecar:
+    build: ./metrics-sidecar
+    container_name: order-metrics-sidecar
+    ports:
+      - "9103:9100"
+    environment:
+      - SERVICE_NAME=order-service
+      - ENVIRONMENT=development
+      - APP_METRICS_URL=http://order-service:3003/metrics
+      - METRICS_SIDECAR_PORT=9100
+    depends_on:
+      order-service:
+        condition: service_healthy
+    networks:
+      - app-network
+
+  # Log Aggregator
+  log-aggregator:
+    build: ./log-aggregator
+    container_name: log-aggregator
+    ports:
+      - "8080:8080"
+    environment:
+      - LOG_AGGREGATOR_PORT=8080
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health').read()"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    networks:
+      - app-network
+
+volumes:
+  user_service_logs:
+  product_service_logs:
+  order_service_logs:
+
+networks:
+  app-network:
+    driver: bridge
